@@ -48,7 +48,15 @@ function parseCommandLine(line) {
       }
       hasActiveArg = true;
     } else if (inDoubleQuote) {
-      if (char === '"') {
+      if (char === "\\") {
+        const nextChar = line[i + 1];
+        if (nextChar === '"' || nextChar === "\\" || nextChar === "$" || nextChar === "`" || nextChar === "\n") {
+          currentArg += nextChar;
+          i++;
+        } else {
+          currentArg += char;
+        }
+      } else if (char === '"') {
         inDoubleQuote = false;
       } else {
         currentArg += char;
