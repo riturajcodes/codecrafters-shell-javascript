@@ -1,6 +1,7 @@
 const readline = require("readline");
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -8,53 +9,73 @@ const rl = readline.createInterface({
   prompt: "$ ",
 });
 
-// TODO: Uncomment the code below to pass the first stage
+const builtins = ["type", "echo", "exit"];
+
+function getExecutablePath(command) {
+  const paths = (process.env.PATH || "").split(path.delimiter);
+
+  for (const p of paths) {
+    const fullPath = path.join(p, command);
+
+    try {
+      if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+        fs.accessSync(fullPath, fs.constants.X_OK);
+        return fullPath;
+      }
+    } catch (err) {
+      // Continue searching
+    }
+  }
+
+  return null;
+}
+
 rl.prompt();
 
-let builtins = ["type", "echo", "exit"]
-
 rl.on("line", (line) => {
-  let command = line.split(" ")[0]
-  
-  if (command == "echo"){
-    console.log(`${line.slice(5)}`)
+  const args = line.trim().split(/\s+/);
+  const command = args[0];
+
+  if (command === "echo") {
+    console.log(args.slice(1).join(" "));
   }
-  
+
   else if (command === "type") {
-    const toCheck = line.split(" ")[1];
+    const toCheck = args[1];
 
     if (builtins.includes(toCheck)) {
       console.log(`${toCheck} is a shell builtin`);
     } else {
-      const paths = (process.env.PATH || "").split(path.delimiter);
-      let foundPath = null;
+      const fullPath = getExecutablePath(toCheck);
 
-      for (const p of paths) {
-        const fullPath = path.join(p, toCheck);
-        try {
-          if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
-            fs.accessSync(fullPath, fs.constants.X_OK);
-            foundPath = fullPath;
-            break;
-          }
-        } catch (e) {}
-      }
-
-      if (foundPath) {
-        console.log(`${toCheck} is ${foundPath}`);
+      if (fullPath) {
+        console.log(`${toCheck} is ${fullPath}`);
       } else {
         console.log(`${toCheck}: not found`);
       }
     }
   }
-  
-  else if (command == "exit") {
+
+  else if (command === "exit" && args[1] === "0") {
     rl.close();
-    return
+    return;
   }
-  
+
   else {
-    console.log(`${command}: not found`)
+    const fullPath = getExecutablePath(command);
+
+    if (fullPath) {
+      spawnSync(fullPath, args.slice(1), {
+        stdio: "inherit",
+      });
+    } else {
+      console.log(`${command}: command not found`);
+    }
   }
-  rl.prompt()
-})
+
+  rl.prompt();
+});
+
+rl.on("close", () => {
+  process.exit(0);
+});
