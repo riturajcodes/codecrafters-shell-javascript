@@ -30,10 +30,65 @@ function getExecutablePath(command) {
   return null;
 }
 
+function parseCommandLine(line) {
+  const args = [];
+  let currentArg = "";
+  let inSingleQuote = false;
+  let inDoubleQuote = false;
+  let hasActiveArg = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+
+    if (inSingleQuote) {
+      if (char === "'") {
+        inSingleQuote = false;
+      } else {
+        currentArg += char;
+      }
+      hasActiveArg = true;
+    } else if (inDoubleQuote) {
+      if (char === '"') {
+        inDoubleQuote = false;
+      } else {
+        currentArg += char;
+      }
+      hasActiveArg = true;
+    } else {
+      if (char === "'") {
+        inSingleQuote = true;
+        hasActiveArg = true;
+      } else if (char === '"') {
+        inDoubleQuote = true;
+        hasActiveArg = true;
+      } else if (/\s/.test(char)) {
+        if (hasActiveArg) {
+          args.push(currentArg);
+          currentArg = "";
+          hasActiveArg = false;
+        }
+      } else {
+        currentArg += char;
+        hasActiveArg = true;
+      }
+    }
+  }
+
+  if (hasActiveArg) {
+    args.push(currentArg);
+  }
+
+  return args;
+}
+
 rl.prompt();
 
 rl.on("line", (line) => {
-  const args = line.trim().split(/\s+/);
+  const args = parseCommandLine(line);
+  if (args.length === 0) {
+    rl.prompt();
+    return;
+  }
   const command = args[0];
 
   if (command === "echo") {
@@ -83,7 +138,7 @@ rl.on("line", (line) => {
     const fullPath = getExecutablePath(command);
 
     if (fullPath) {
-      spawnSync(command, args.slice(1), {
+      spawnSync(fullPath, args.slice(1), {
         stdio: "inherit",
       });
     } else {
