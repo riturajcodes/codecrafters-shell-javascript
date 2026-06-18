@@ -1,4 +1,6 @@
 const readline = require("readline");
+const fs = require("fs");
+const path = require("path");
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -19,14 +21,32 @@ rl.on("line", (line) => {
   }
   
   else if (command === "type") {
-  let toCheck = line.split(" ")[1];
+    const toCheck = line.split(" ")[1];
 
-  if (builtins.includes(toCheck)) {
-    console.log(`${toCheck} is a shell builtin`);
-  } else {
-    console.log(`${toCheck}: not found`);
+    if (builtins.includes(toCheck)) {
+      console.log(`${toCheck} is a shell builtin`);
+    } else {
+      const paths = (process.env.PATH || "").split(path.delimiter);
+      let foundPath = null;
+
+      for (const p of paths) {
+        const fullPath = path.join(p, toCheck);
+        try {
+          if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+            fs.accessSync(fullPath, fs.constants.X_OK);
+            foundPath = fullPath;
+            break;
+          }
+        } catch (e) {}
+      }
+
+      if (foundPath) {
+        console.log(`${toCheck} is ${foundPath}`);
+      } else {
+        console.log(`${toCheck}: not found`);
+      }
+    }
   }
-}
   
   else if (command == "exit") {
     rl.close();
