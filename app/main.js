@@ -9,14 +9,25 @@ const rl = readline.createInterface({
 // TODO: Uncomment the code below to pass the first stage
 rl.prompt();
 
+let builtins = ["type", "echo", "exit"]
+
 rl.on("line", (line) => {
-  let command = line.split()[0]
-  if (command.startsWith("echo")){
-    console.log(`${command.slice(5)}`)
-  }else if (command == "exit") {
+  let command = line.split(" ")[0]
+  
+  if (command == "echo"){
+    console.log(`${line.slice(5)}`)
+  }
+  
+  else if(command == "type" && builtins.includes(line.split(" ")[1])){
+    console.log(`${line.split(" ")[1]} is a shell builtin`)
+  } 
+  
+  else if (command == "exit") {
     rl.close();
     return
-  } else {
+  }
+  
+  else {
     console.log(`${command}: command not found`)
   }
   rl.prompt()
