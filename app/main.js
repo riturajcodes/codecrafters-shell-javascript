@@ -23,7 +23,7 @@ function getExecutablePath(command) {
         return fullPath;
       }
     } catch (err) {
-      // Continue searching
+        // continue searching
     }
   }
 
@@ -65,7 +65,7 @@ rl.on("line", (line) => {
     const fullPath = getExecutablePath(command);
 
     if (fullPath) {
-      spawnSync(fullPath, args.slice(1), {
+      spawnSync(command, args.slice(1), {
         stdio: "inherit",
       });
     } else {
