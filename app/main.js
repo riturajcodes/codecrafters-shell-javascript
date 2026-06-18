@@ -19,4 +19,5 @@ rl.on("line", (line) => {
   } else {
     console.log(`${command}: command not found`)
   }
+  rl.prompt()
 })
