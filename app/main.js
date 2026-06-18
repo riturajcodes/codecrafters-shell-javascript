@@ -9,7 +9,7 @@ const rl = readline.createInterface({
   prompt: "$ ",
 });
 
-const builtins = ["type", "echo", "exit", "pwd"];
+const builtins = ["type", "echo", "exit", "pwd", "cd"];
 
 function getExecutablePath(command) {
   const paths = (process.env.PATH || "").split(path.delimiter);
@@ -42,6 +42,15 @@ rl.on("line", (line) => {
 
   else if (command === "pwd") {
     console.log(process.cwd());
+  }
+
+  else if (command === "cd") {
+    const targetDir = args[1];
+    try {
+      process.chdir(targetDir);
+    } catch (err) {
+      console.log(`cd: ${targetDir}: No such file or directory`);
+    }
   }
 
   else if (command === "type") {
