@@ -18,9 +18,15 @@ rl.on("line", (line) => {
     console.log(`${line.slice(5)}`)
   }
   
-  else if(command == "type" && builtins.includes(line.split(" ")[1])){
-    console.log(`${line.split(" ")[1]} is a shell builtin`)
-  } 
+  else if (command === "type") {
+  let toCheck = line.split(" ")[1];
+
+  if (builtins.includes(toCheck)) {
+    console.log(`${toCheck} is a shell builtin`);
+  } else {
+    console.log(`${toCheck}: not found`);
+  }
+}
   
   else if (command == "exit") {
     rl.close();
