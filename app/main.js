@@ -45,11 +45,16 @@ rl.on("line", (line) => {
   }
 
   else if (command === "cd") {
-    const targetDir = args[1];
+    let targetDir = args[1];
+
+    if (targetDir === "~") {
+      targetDir = process.env.HOME;
+    }
+
     try {
       process.chdir(targetDir);
     } catch (err) {
-      console.log(`cd: ${targetDir}: No such file or directory`);
+      console.log(`cd: ${args[1]}: No such file or directory`);
     }
   }
 
