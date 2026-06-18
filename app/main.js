@@ -8,3 +8,15 @@ const rl = readline.createInterface({
 
 // TODO: Uncomment the code below to pass the first stage
 rl.prompt();
+
+const keywords = []
+rl.on("line", (line) => {
+  let command = line.split()[0]
+  if (keywords.includes(command)){
+    console.log(`${command}: command found`)
+  }else if (command === "exit") {
+    rl.close();
+  } else {
+    console.log(`${command}: command not found`)
+  }
+})
