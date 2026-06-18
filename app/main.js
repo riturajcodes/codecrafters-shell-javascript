@@ -55,7 +55,13 @@ function parseCommandLine(line) {
       }
       hasActiveArg = true;
     } else {
-      if (char === "'") {
+      if (char === "\\") {
+        i++;
+        if (i < line.length) {
+          currentArg += line[i];
+          hasActiveArg = true;
+        }
+      } else if (char === "'") {
         inSingleQuote = true;
         hasActiveArg = true;
       } else if (char === '"') {
