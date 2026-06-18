@@ -9,7 +9,7 @@ const rl = readline.createInterface({
   prompt: "$ ",
 });
 
-const builtins = ["type", "echo", "exit"];
+const builtins = ["type", "echo", "exit", "pwd"];
 
 function getExecutablePath(command) {
   const paths = (process.env.PATH || "").split(path.delimiter);
@@ -38,6 +38,10 @@ rl.on("line", (line) => {
 
   if (command === "echo") {
     console.log(args.slice(1).join(" "));
+  }
+
+  else if (command === "pwd") {
+    console.log(process.cwd());
   }
 
   else if (command === "type") {
