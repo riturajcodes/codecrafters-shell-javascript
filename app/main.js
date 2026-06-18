@@ -103,62 +103,130 @@ rl.on("line", (line) => {
     rl.prompt();
     return;
   }
-  const command = args[0];
 
-  if (command === "echo") {
-    console.log(args.slice(1).join(" "));
-  }
+  let redirectStdout = null;
+  let redirectStderr = null;
+  let stdoutAppend = false;
+  let stderrAppend = false;
 
-  else if (command === "pwd") {
-    console.log(process.cwd());
-  }
-
-  else if (command === "cd") {
-    let targetDir = args[1];
-
-    if (targetDir === "~") {
-      targetDir = process.env.HOME;
-    }
-
-    try {
-      process.chdir(targetDir);
-    } catch (err) {
-      console.log(`cd: ${args[1]}: No such file or directory`);
-    }
-  }
-
-  else if (command === "type") {
-    const toCheck = args[1];
-
-    if (builtins.includes(toCheck)) {
-      console.log(`${toCheck} is a shell builtin`);
+  const cleanArgs = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === ">" || args[i] === "1>") {
+      redirectStdout = args[i + 1];
+      stdoutAppend = false;
+      i++;
+    } else if (args[i] === ">>" || args[i] === "1>>") {
+      redirectStdout = args[i + 1];
+      stdoutAppend = true;
+      i++;
+    } else if (args[i] === "2>") {
+      redirectStderr = args[i + 1];
+      stderrAppend = false;
+      i++;
+    } else if (args[i] === "2>>") {
+      redirectStderr = args[i + 1];
+      stderrAppend = true;
+      i++;
     } else {
-      const fullPath = getExecutablePath(toCheck);
-
-      if (fullPath) {
-        console.log(`${toCheck} is ${fullPath}`);
-      } else {
-        console.log(`${toCheck}: not found`);
-      }
+      cleanArgs.push(args[i]);
     }
   }
 
-  else if (command === "exit") {
-    rl.close();
+  if (cleanArgs.length === 0) {
+    rl.prompt();
     return;
   }
 
-  else {
-    const fullPath = getExecutablePath(command);
+  const command = cleanArgs[0];
+  let stdoutFd = null;
+  let stderrFd = null;
+  const originalStdoutWrite = process.stdout.write;
+  const originalStderrWrite = process.stderr.write;
 
-    if (fullPath) {
-      spawnSync(fullPath, args.slice(1), {
-        stdio: "inherit",
-        argv0: command,
-      });
-    } else {
-      console.log(`${command}: not found`);
+  try {
+    if (redirectStdout) {
+      fs.mkdirSync(path.dirname(redirectStdout), { recursive: true });
+      stdoutFd = fs.openSync(redirectStdout, stdoutAppend ? "a" : "w");
+      process.stdout.write = function(chunk, encoding, callback) {
+        fs.writeSync(stdoutFd, chunk);
+        if (callback) callback();
+        return true;
+      };
     }
+    if (redirectStderr) {
+      fs.mkdirSync(path.dirname(redirectStderr), { recursive: true });
+      stderrFd = fs.openSync(redirectStderr, stderrAppend ? "a" : "w");
+      process.stderr.write = function(chunk, encoding, callback) {
+        fs.writeSync(stderrFd, chunk);
+        if (callback) callback();
+        return true;
+      };
+    }
+
+    if (command === "echo") {
+      console.log(cleanArgs.slice(1).join(" "));
+    }
+
+    else if (command === "pwd") {
+      console.log(process.cwd());
+    }
+
+    else if (command === "cd") {
+      let targetDir = cleanArgs[1];
+
+      if (targetDir === "~") {
+        targetDir = process.env.HOME;
+      }
+
+      try {
+        process.chdir(targetDir);
+      } catch (err) {
+        console.log(`cd: ${cleanArgs[1]}: No such file or directory`);
+      }
+    }
+
+    else if (command === "type") {
+      const toCheck = cleanArgs[1];
+
+      if (builtins.includes(toCheck)) {
+        console.log(`${toCheck} is a shell builtin`);
+      } else {
+        const fullPath = getExecutablePath(toCheck);
+
+        if (fullPath) {
+          console.log(`${toCheck} is ${fullPath}`);
+        } else {
+          console.log(`${toCheck}: not found`);
+        }
+      }
+    }
+
+    else if (command === "exit") {
+      rl.close();
+      return;
+    }
+
+    else {
+      const fullPath = getExecutablePath(command);
+
+      if (fullPath) {
+        spawnSync(fullPath, cleanArgs.slice(1), {
+          stdio: [
+            "inherit",
+            stdoutFd !== null ? stdoutFd : "inherit",
+            stderrFd !== null ? stderrFd : "inherit",
+          ],
+          argv0: command,
+        });
+      } else {
+        console.log(`${command}: not found`);
+      }
+    }
+  } finally {
+    process.stdout.write = originalStdoutWrite;
+    process.stderr.write = originalStderrWrite;
+    if (stdoutFd !== null) fs.closeSync(stdoutFd);
+    if (stderrFd !== null) fs.closeSync(stderrFd);
   }
 
   rl.prompt();
