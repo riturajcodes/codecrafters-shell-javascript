@@ -14,8 +14,9 @@ rl.on("line", (line) => {
   let command = line.split()[0]
   if (keywords.includes(command)){
     console.log(`${command}: command found`)
-  }else if (command === "exit") {
+  }else if (command == "exit") {
     rl.close();
+    return
   } else {
     console.log(`${command}: command not found`)
   }
