@@ -9,11 +9,10 @@ const rl = readline.createInterface({
 // TODO: Uncomment the code below to pass the first stage
 rl.prompt();
 
-const keywords = []
 rl.on("line", (line) => {
   let command = line.split()[0]
-  if (keywords.includes(command)){
-    console.log(`${command}: command found`)
+  if (command.startsWith("echo")){
+    console.log(`${command.slice(5)}`)
   }else if (command == "exit") {
     rl.close();
     return
