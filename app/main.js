@@ -56,7 +56,7 @@ rl.on("line", (line) => {
     }
   }
 
-  else if (command === "exit" && args[1] === "0") {
+  else if (command === "exit") {
     rl.close();
     return;
   }
