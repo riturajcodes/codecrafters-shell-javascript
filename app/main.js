@@ -140,9 +140,10 @@ rl.on("line", (line) => {
     if (fullPath) {
       spawnSync(fullPath, args.slice(1), {
         stdio: "inherit",
+        argv0: command,
       });
     } else {
-      console.log(`${command}: command not found`);
+      console.log(`${command}: not found`);
     }
   }
 
