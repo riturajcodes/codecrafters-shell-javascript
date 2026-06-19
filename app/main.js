@@ -1,7 +1,7 @@
 const readline = require("readline");
 const fs = require("fs");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -9,7 +9,7 @@ const rl = readline.createInterface({
   prompt: "$ ",
 });
 
-const builtins = ["type", "echo", "exit", "pwd", "cd"];
+const builtins = ["type", "echo", "exit", "pwd", "cd", "jobs"];
 
 function getExecutablePath(command) {
   const paths = (process.env.PATH || "").split(path.delimiter);
@@ -21,6 +21,7 @@ function getExecutablePath(command) {
       if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
         fs.accessSync(fullPath, fs.constants.X_OK);
         return fullPath;
+
       }
     } catch (err) {
         // continue searching
@@ -36,6 +37,7 @@ function parseCommandLine(line) {
   let inSingleQuote = false;
   let inDoubleQuote = false;
   let hasActiveArg = false;
+
 
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
@@ -90,7 +92,7 @@ function parseCommandLine(line) {
 
   if (hasActiveArg) {
     args.push(currentArg);
-  }
+}
 
   return args;
 }
@@ -123,6 +125,7 @@ rl.on("line", (line) => {
       redirectStderr = args[i + 1];
       stderrAppend = false;
       i++;
+
     } else if (args[i] === "2>>") {
       redirectStderr = args[i + 1];
       stderrAppend = true;
@@ -130,6 +133,12 @@ rl.on("line", (line) => {
     } else {
       cleanArgs.push(args[i]);
     }
+  }
+
+  let background = false;
+  if (cleanArgs.length > 0 && cleanArgs[cleanArgs.length - 1] === "&") {
+    background = true;
+    cleanArgs.pop();
   }
 
   if (cleanArgs.length === 0) {
@@ -140,6 +149,7 @@ rl.on("line", (line) => {
   const command = cleanArgs[0];
   let stdoutFd = null;
   let stderrFd = null;
+  
   const originalStdoutWrite = process.stdout.write;
   const originalStderrWrite = process.stderr.write;
 
@@ -201,6 +211,10 @@ rl.on("line", (line) => {
       }
     }
 
+    else if (command === "jobs") {
+      // empty implementation for now
+    }
+
     else if (command === "exit") {
       rl.close();
       return;
@@ -210,14 +224,26 @@ rl.on("line", (line) => {
       const fullPath = getExecutablePath(command);
 
       if (fullPath) {
-        spawnSync(fullPath, cleanArgs.slice(1), {
-          stdio: [
-            "inherit",
-            stdoutFd !== null ? stdoutFd : "inherit",
-            stderrFd !== null ? stderrFd : "inherit",
-          ],
-          argv0: command,
-        });
+        if (background) {
+          const child = spawn(fullPath, cleanArgs.slice(1), {
+            stdio: [
+              "inherit",
+              stdoutFd !== null ? stdoutFd : "inherit",
+              stderrFd !== null ? stderrFd : "inherit",
+            ],
+            argv0: command,
+          });
+          console.log(`[1] ${child.pid}`);
+        } else {
+          spawnSync(fullPath, cleanArgs.slice(1), {
+            stdio: [
+              "inherit",
+              stdoutFd !== null ? stdoutFd : "inherit",
+              stderrFd !== null ? stderrFd : "inherit",
+            ],
+            argv0: command,
+          });
+        }
       } else {
         console.log(`${command}: not found`);
       }
@@ -225,6 +251,9 @@ rl.on("line", (line) => {
   } finally {
     process.stdout.write = originalStdoutWrite;
     process.stderr.write = originalStderrWrite;
+
+
+
     if (stdoutFd !== null) fs.closeSync(stdoutFd);
     if (stderrFd !== null) fs.closeSync(stderrFd);
   }
