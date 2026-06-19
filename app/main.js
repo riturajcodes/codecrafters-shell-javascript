@@ -11,6 +11,9 @@ const rl = readline.createInterface({
 
 const builtins = ["type", "echo", "exit", "pwd", "cd", "jobs"];
 
+let jobsList = [];
+let nextJobId = 1;
+
 function getExecutablePath(command) {
   const paths = (process.env.PATH || "").split(path.delimiter);
 
@@ -212,7 +215,17 @@ rl.on("line", (line) => {
     }
 
     else if (command === "jobs") {
-      // empty implementation for now
+      for (const job of jobsList) {
+        const activeJobs = jobsList.slice().sort((a, b) => b.id - a.id);
+        let marker = " ";
+        if (activeJobs.length > 0 && activeJobs[0].id === job.id) marker = "+";
+        else if (activeJobs.length > 1 && activeJobs[1].id === job.id) marker = "-";
+        
+        const statusStr = job.status.padEnd(24, " ");
+        const cmd = job.status === "Running" ? job.command + " &" : job.command;
+        console.log(`[${job.id}]${marker}  ${statusStr}${cmd}`);
+      }
+      jobsList = jobsList.filter(job => job.status !== "Done");
     }
 
     else if (command === "exit") {
@@ -233,7 +246,24 @@ rl.on("line", (line) => {
             ],
             argv0: command,
           });
-          console.log(`[1] ${child.pid}`);
+          
+          const jobId = nextJobId++;
+          let commandStr = line.trim();
+          if (commandStr.endsWith("&")) {
+            commandStr = commandStr.slice(0, -1).trim();
+          }
+          const job = {
+            id: jobId,
+            pid: child.pid,
+            command: commandStr,
+            status: "Running"
+          };
+          child.on('exit', () => {
+            job.status = "Done";
+          });
+          jobsList.push(job);
+          
+          console.log(`[${jobId}] ${child.pid}`);
         } else {
           spawnSync(fullPath, cleanArgs.slice(1), {
             stdio: [
