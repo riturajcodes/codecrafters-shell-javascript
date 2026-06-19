@@ -12,7 +12,26 @@ const rl = readline.createInterface({
 const builtins = ["type", "echo", "exit", "pwd", "cd", "jobs"];
 
 let jobsList = [];
-let nextJobId = 1;
+
+function prompt() {
+  let reaped = false;
+  for (const job of jobsList) {
+    if (job.status === "Done") {
+      const activeJobs = jobsList.slice().sort((a, b) => b.id - a.id);
+      let marker = " ";
+      if (activeJobs.length > 0 && activeJobs[0].id === job.id) marker = "+";
+      else if (activeJobs.length > 1 && activeJobs[1].id === job.id) marker = "-";
+      
+      const statusStr = job.status.padEnd(24, " ");
+      console.log(`[${job.id}]${marker}  ${statusStr}${job.command}`);
+      reaped = true;
+    }
+  }
+  if (reaped) {
+    jobsList = jobsList.filter(job => job.status !== "Done");
+  }
+  rl.prompt();
+}
 
 function getExecutablePath(command) {
   const paths = (process.env.PATH || "").split(path.delimiter);
@@ -105,7 +124,7 @@ rl.prompt();
 rl.on("line", (line) => {
   const args = parseCommandLine(line);
   if (args.length === 0) {
-    rl.prompt();
+    prompt();
     return;
   }
 
@@ -145,7 +164,7 @@ rl.on("line", (line) => {
   }
 
   if (cleanArgs.length === 0) {
-    rl.prompt();
+    prompt();
     return;
   }
 
@@ -247,7 +266,11 @@ rl.on("line", (line) => {
             argv0: command,
           });
           
-          const jobId = nextJobId++;
+          let jobId = 1;
+          const usedIds = jobsList.map(j => j.id);
+          while (usedIds.includes(jobId)) {
+            jobId++;
+          }
           let commandStr = line.trim();
           if (commandStr.endsWith("&")) {
             commandStr = commandStr.slice(0, -1).trim();
@@ -262,6 +285,7 @@ rl.on("line", (line) => {
             job.status = "Done";
           });
           jobsList.push(job);
+          jobsList.sort((a, b) => a.id - b.id);
           
           console.log(`[${jobId}] ${child.pid}`);
         } else {
@@ -288,7 +312,7 @@ rl.on("line", (line) => {
     if (stderrFd !== null) fs.closeSync(stderrFd);
   }
 
-  rl.prompt();
+  prompt();
 });
 
 rl.on("close", () => {
